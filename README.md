@@ -4,10 +4,16 @@ Python client library for the IG trading platform.
 
 ## Publishing
 
-Releases published on GitHub are built and uploaded to PyPI by
-[`.github/workflows/publish.yml`](.github/workflows/publish.yml). Before each
-release, update the package version in `pyproject.toml` to match the release
-version.
+Commits pushed to `main` are checked by
+[`.github/workflows/publish.yml`](.github/workflows/publish.yml). Conventional
+Commit messages determine whether a release is needed and the version bump:
+
+- `fix: ...` bumps the patch version.
+- `feat: ...` bumps the minor version.
+- Include `BREAKING CHANGE: ...` in the commit body, or use `type!: ...`, to
+  bump the major version.
+- Other commit types do not trigger a release unless they include a breaking
+  change.
 
 To enable publishing without a PyPI API token, configure a trusted publisher in
 the PyPI project's **Publishing** settings:
@@ -15,6 +21,3 @@ the PyPI project's **Publishing** settings:
 - Owner and repository: this GitHub repository
 - Workflow name: `publish.yml`
 - Environment: leave blank (the workflow does not use a GitHub environment)
-
-The workflow also builds the distributions on pull requests and pushes to
-`main` and version tags; only a published GitHub release is uploaded to PyPI.

@@ -3,10 +3,7 @@ name: Build and publish to PyPI
 on:
   push:
     branches: [main]
-    tags: ["v*"]
   pull_request:
-  release:
-    types: [published]
 
 permissions:
   contents: read
@@ -27,15 +24,32 @@ jobs:
           path: dist/*
           if-no-files-found: error
 
-  publish:
-    if: github.event_name == 'release' && github.event.action == 'published'
+  release:
     needs: build
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
+      contents: write
       id-token: write
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@v4
         with:
-          name: python-package-distributions
-          path: dist/
-      - uses: pypa/gh-action-pypi-publish@release/v1
+          fetch-depth: 0
+      - name: Determine version and create GitHub release
+        id: semantic-release
+        uses: python-semantic-release/python-semantic-release@b700dbeb1f431a0fcc30a79f3f0869407fe07278 # v10.7.0
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          build: false
+      - uses: actions/setup-python@v5
+        if: steps.semantic-release.outputs.released == 'true'
+        with:
+          python-version: "3.13"
+      - name: Build release distributions
+        if: steps.semantic-release.outputs.released == 'true'
+        run: |
+          python -m pip install build
+          python -m build
+      - name: Publish distributions to PyPI
+        if: steps.semantic-release.outputs.released == 'true'
+        uses: pypa/gh-action-pypi-publish@release/v1

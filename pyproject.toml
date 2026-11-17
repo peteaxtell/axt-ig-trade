@@ -18,3 +18,12 @@ build-backend = "uv_build"
 
 [tool.uv.build-backend]
 module-name = "axt_ig_trade"
+
+[tool.semantic_release]
+commit_parser = "conventional"
+version_toml = ["pyproject.toml:project.version"]
+
+[dependency-groups]
+dev = [
+    "ruff>=0.17.5",
+]
