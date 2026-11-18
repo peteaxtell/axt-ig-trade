@@ -185,13 +185,17 @@ class IGRestClient(_IGBaseClient):
                 response = client.get(endpoint, params=params)
             response.raise_for_status()
         except httpx.HTTPStatusError as e:
-            logger.error(f"Error fetching historical data for {epic}: {e}")
+            logger.error(
+                f"Error fetching historical data for {epic} between {from_date.strftime('%Y-%m-%d %H:%M:%S')} and {to_date.strftime('%Y-%m-%d %H:%M:%S')}: {e}"
+            )
             return []
 
         data = response.json()
 
         if not (prices := data.get("prices")):
-            logger.warning(f"No historic price data found for market {epic}")
+            logger.warning(
+                f"No historic price data found for market {epic} between {from_date.strftime('%Y-%m-%d %H:%M:%S')} and {to_date.strftime('%Y-%m-%d %H:%M:%S')}"
+            )
             return []
 
         if export_path:
