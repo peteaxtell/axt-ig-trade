@@ -1,6 +1,6 @@
 [project]
 name = "axt-ig-trade"
-version = "1.1.0"
+version = "1.1.1"
 description = "Python client library for the IG trading platform"
 readme = "README.md"
 requires-python = ">=3.11"

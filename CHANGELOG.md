@@ -2,6 +2,19 @@
 
 <!-- version list -->
 
+## v1.1.1 (2026-11-19)
+
+### Bug Fixes
+
+- Widen minimum supported python version
+  ([`3c23896`](https://github.com/peteaxtell/axt-ig-trade/commit/3c2389698f951de2d4f624d12f88aa3f7012d005))
+
+### Chores
+
+- Widen minimum supported python version
+  ([`ae2ec60`](https://github.com/peteaxtell/axt-ig-trade/commit/ae2ec60d81fd3981655570293827a6254c0879c1))
+
+
 ## v1.1.0 (2026-11-18)
 
 ### Features
