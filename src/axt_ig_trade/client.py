@@ -14,6 +14,7 @@ from lightstreamer.client import (
     SubscriptionListener,
 )
 from pydantic import SecretStr
+from tenacity import before_sleep_log, retry, retry_if_result, wait_incrementing
 
 from axt_ig_trade.config import IGBaseConfig
 
@@ -40,6 +41,41 @@ class Resolution(StrEnum):
     MINUTE = "MINUTE"
     MINUTE_15 = "MINUTE_15"
     MINUTE_30 = "MINUTE_30"
+
+
+def _is_rate_limit_error(response: httpx.Response) -> bool:
+    """Close retryable GET responses containing rate limit errors."""
+
+    if response.request.method != "GET" or response.status_code == 200:
+        return False
+
+    response.read()
+
+    try:
+        data = response.json()
+    except ValueError:
+        return False
+
+    if isinstance(data, dict) and data.get("errorCode") in (
+        "error.public-api.exceeded-api-key-allowance",
+        "error.public-api.exceeded-account-allowance",
+    ):
+        response.close()
+        return True
+    return False
+
+
+class _IGHttpClient(httpx.Client):
+    """Retry GET requests on rate limit errors with incremental backoff."""
+
+    @retry(
+        retry=retry_if_result(_is_rate_limit_error),
+        wait=wait_incrementing(start=3, increment=3),
+        before_sleep=before_sleep_log(logger, logger.WARNING),
+    )
+    def send(self, request: httpx.Request, **kwargs: any) -> httpx.Response:
+        """Send a request and retry after backoff if rate limit error response."""
+        return super().send(request, **kwargs)
 
 
 class _IGBaseClient:
@@ -117,7 +153,7 @@ class IGRestClient(_IGBaseClient):
         if not self._client_token or not self._security_token:
             self._authenticate()
 
-        return httpx.Client(
+        return _IGHttpClient(
             base_url=self._config.base_url,
             headers={
                 "CST": self._client_token.get_secret_value(),
