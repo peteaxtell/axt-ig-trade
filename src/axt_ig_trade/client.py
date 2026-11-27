@@ -71,7 +71,7 @@ class _IGHttpClient(httpx.Client):
     @retry(
         retry=retry_if_result(_is_rate_limit_error),
         wait=wait_incrementing(start=3, increment=3),
-        before_sleep=before_sleep_log(logger, logger.WARNING),
+        before_sleep=before_sleep_log(logger, logging.WARNING),
     )
     def send(self, request: httpx.Request, **kwargs: any) -> httpx.Response:
         """Send a request and retry after backoff if rate limit error response."""
