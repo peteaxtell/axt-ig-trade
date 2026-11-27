@@ -416,10 +416,11 @@ class IGStreamingClient(_IGBaseClient):
 
         sub = Subscription(
             mode="MERGE",
-            items=[f"MARKET:{market}" for market in epics],
+            items=[f"PRICE:{self._account_id}:{market}" for market in epics],
             fields=fields,
         )
 
+        sub.setDataAdapter("Pricing")
         sub.setRequestedSnapshot("yes")
 
         sub.addListener(listener)
