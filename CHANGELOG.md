@@ -2,6 +2,14 @@
 
 <!-- version list -->
 
+## v1.2.3 (2026-11-27)
+
+### Bug Fixes
+
+- Update decomissioned streaming feed
+  ([`61ba635`](https://github.com/peteaxtell/axt-ig-trade/commit/61ba635e1dded7b9f3e98e1dcce201b7deee7a69))
+
+
 ## v1.2.2 (2026-11-27)
 
 ### Bug Fixes
