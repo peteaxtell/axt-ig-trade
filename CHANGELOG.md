@@ -2,6 +2,14 @@
 
 <!-- version list -->
 
+## v1.2.1 (2026-11-27)
+
+### Bug Fixes
+
+- Import log level from correct package (fixes #6)
+  ([`5dc4577`](https://github.com/peteaxtell/axt-ig-trade/commit/5dc4577da3ba90311bb4a21cc117eed41a951852))
+
+
 ## v1.2.0 (2026-11-27)
 
 ### Features
