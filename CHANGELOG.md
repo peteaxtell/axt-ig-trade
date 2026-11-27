@@ -2,6 +2,14 @@
 
 <!-- version list -->
 
+## v1.2.2 (2026-11-27)
+
+### Bug Fixes
+
+- Import sleep from correct package
+  ([`351c69b`](https://github.com/peteaxtell/axt-ig-trade/commit/351c69b9ed41c8aeb55b316ec73458cd30e0f60e))
+
+
 ## v1.2.1 (2026-11-27)
 
 ### Bug Fixes
