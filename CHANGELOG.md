@@ -2,6 +2,14 @@
 
 <!-- version list -->
 
+## v1.2.0 (2026-11-27)
+
+### Features
+
+- Add retries to rate limited requests ([#4](https://github.com/peteaxtell/axt-ig-trade/pull/4),
+  [`4b8fb2b`](https://github.com/peteaxtell/axt-ig-trade/commit/4b8fb2bbcf5e8927066f056641b3fb26ae1a6a61))
+
+
 ## v1.1.1 (2026-11-19)
 
 ### Bug Fixes
