@@ -5,6 +5,7 @@ from datetime import UTC, date, datetime, timedelta
 from enum import StrEnum
 from functools import lru_cache
 from pathlib import Path
+from typing import Any
 
 import httpx
 import requests
@@ -74,7 +75,7 @@ class _IGHttpClient(httpx.Client):
         wait=wait_incrementing(start=3, increment=3),
         before_sleep=before_sleep_log(logger, logging.WARNING),
     )
-    def send(self, request: httpx.Request, **kwargs: any) -> httpx.Response:
+    def send(self, request: httpx.Request, **kwargs: Any) -> httpx.Response:
         """Send a request and retry after backoff if rate limit error response."""
         return super().send(request, **kwargs)
 
@@ -153,6 +154,9 @@ class IGRestClient(_IGBaseClient):
         """Creates an authenticated http client."""
         if not self._client_token or not self._security_token:
             self._authenticate()
+
+        if not self._client_token or not self._security_token:
+            raise ValueError("Authentication tokens are missing")
 
         return _IGHttpClient(
             base_url=self._config.base_url,

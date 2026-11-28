@@ -2,6 +2,19 @@
 
 Python client library for the IG trading platform.
 
+## Development checks
+
+Install the development dependencies and enable the local pre-commit checks:
+
+```sh
+uv sync --group dev
+uv run prek install
+```
+
+The pre-commit hook runs the test suite and `ty` before each commit. Run the same
+checks manually with `uv run prek run --all-files`. CI runs both checks
+independently before building, so validation does not depend on local hooks.
+
 ## Publishing
 
 Commits pushed to `main` are checked by

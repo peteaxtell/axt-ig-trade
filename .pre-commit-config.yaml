@@ -1,0 +1,15 @@
+repos:
+  - repo: local
+    hooks:
+      - id: pytest
+        name: pytest
+        entry: uv run --locked --group dev pytest -q
+        language: system
+        pass_filenames: false
+        always_run: true
+      - id: ty
+        name: ty
+        entry: uv run --locked --group dev ty check src tests
+        language: system
+        pass_filenames: false
+        always_run: true
