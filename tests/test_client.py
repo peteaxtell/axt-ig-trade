@@ -5,10 +5,12 @@ import httpx
 import pytest
 from pydantic import SecretStr
 
+from axt_ig_trade import ApiRateLimitError
 from axt_ig_trade.client import (
     IGRestClient,
     InstrumentType,
     Resolution,
+    _IGHttpClient,
     _is_rate_limit_error,
 )
 
@@ -64,15 +66,32 @@ def test_format_datetime_and_subtract_days() -> None:
     )
 
 
-def test_is_rate_limit_error_for_retryable_get() -> None:
+@pytest.mark.parametrize(
+    ("status_code", "payload", "expected"),
+    [
+        (429, {"message": "rate limited"}, True),
+        (403, {"errorCode": "error.public-api.exceeded-api-key-allowance"}, True),
+        (403, {"errorCode": "error.public-api.exceeded-account-allowance"}, True),
+        (
+            403,
+            {"errorCode": "error.public-api.exceeded-account-historical-data-allowance"},
+            True,
+        ),
+        (403, {"errorCode": "error.public-api.some-other-error"}, False),
+        (503, {"errorCode": "error.public-api.exceeded-api-key-allowance"}, False),
+    ],
+)
+def test_is_rate_limit_error_for_retryable_get(
+    status_code: int, payload: dict, expected: bool
+) -> None:
     request = httpx.Request("GET", "https://example.test/prices")
     response = httpx.Response(
-        429,
-        json={"errorCode": "error.public-api.exceeded-api-key-allowance"},
+        status_code,
+        json=payload,
         request=request,
     )
 
-    assert _is_rate_limit_error(response) is True
+    assert _is_rate_limit_error(response) is expected
 
 
 def test_is_rate_limit_error_ignores_post_and_success() -> None:
@@ -87,6 +106,59 @@ def test_is_rate_limit_error_ignores_post_and_success() -> None:
 
     assert _is_rate_limit_error(post_response) is False
     assert _is_rate_limit_error(get_response) is False
+
+
+@pytest.mark.parametrize(
+    ("status_code", "payload"),
+    [
+        (429, {"message": "rate limited"}),
+        (403, {"errorCode": "error.public-api.exceeded-account-allowance"}),
+        (
+            403,
+            {"errorCode": "error.public-api.exceeded-account-historical-data-allowance"},
+        ),
+    ],
+)
+def test_rate_limited_get_is_retried_and_logged(
+    status_code: int,
+    payload: dict,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    responses = [status_code, 200]
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        current_status = responses.pop(0)
+        body = payload if current_status != 200 else {"ok": True}
+        return httpx.Response(current_status, json=body, request=request)
+
+    monkeypatch.setattr("axt_ig_trade.client.time.sleep", lambda _: None)
+    caplog.set_level("WARNING", logger="axt_ig_trade")
+
+    with _IGHttpClient(transport=httpx.MockTransport(handler)) as client:
+        response = client.get("https://example.test/prices")
+
+    assert response.status_code == 200
+    assert "Retrying" in caplog.text
+
+
+def test_rate_limited_get_raises_custom_error_when_retries_exhausted(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr("axt_ig_trade.client.MAX_RETRY_ATTEMPTS", 2)
+    monkeypatch.setattr("axt_ig_trade.client.time.sleep", lambda _: None)
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(429, json={"message": "rate limited"}, request=request)
+
+    with (
+        _IGHttpClient(transport=httpx.MockTransport(handler)) as client,
+        pytest.raises(ApiRateLimitError, match="after 2 attempts") as raised,
+    ):
+        client.get("https://example.test/prices")
+
+    assert isinstance(raised.value.__cause__, httpx.HTTPStatusError)
+    assert raised.value.__cause__.response.status_code == 429
 
 
 def test_fetch_historic_prices_filters_params_and_exports(
