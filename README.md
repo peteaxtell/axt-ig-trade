@@ -2,6 +2,21 @@
 
 Python client library for the IG trading platform.
 
+## Development checks
+
+Install the development dependencies and enable the local pre-commit checks:
+
+```sh
+uv sync --group dev
+uv run prek install
+```
+
+The pre-commit hook formats Python files with Ruff, then runs the test suite,
+Ruff checks, and `ty` before each commit. VS Code is configured to format Python
+files with Ruff on save; install the recommended Ruff and Python extensions. Run
+the same checks manually with `uv run prek run --all-files`. CI runs the checks
+independently before building, so validation does not depend on local hooks.
+
 ## Publishing
 
 Commits pushed to `main` are checked by

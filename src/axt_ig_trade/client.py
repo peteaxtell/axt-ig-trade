@@ -5,6 +5,7 @@ from datetime import UTC, date, datetime, timedelta
 from enum import StrEnum
 from functools import lru_cache
 from pathlib import Path
+from typing import Any
 
 import httpx
 import requests
@@ -15,13 +16,28 @@ from lightstreamer.client import (
     SubscriptionListener,
 )
 from pydantic import SecretStr
-from tenacity import before_sleep_log, retry, retry_if_result, wait_incrementing
+from tenacity import (
+    RetryError,
+    Retrying,
+    before_sleep_log,
+    retry_if_result,
+    stop_after_attempt,
+    wait_random_exponential,
+)
 
 from axt_ig_trade.config import IGBaseConfig
+from axt_ig_trade.exceptions import ApiRateLimitError
 
 logger = logging.getLogger("axt_ig_trade")
 
 _CONNECTED_STATUS = "CONNECTED:WS-STREAMING"
+MAX_RETRY_ATTEMPTS = 6
+MAX_RETRY_DELAY_SECONDS = 60
+_RATE_LIMIT_ERROR_CODES = {
+    "error.public-api.exceeded-api-key-allowance",
+    "error.public-api.exceeded-account-allowance",
+    "error.public-api.exceeded-account-historical-data-allowance",
+}
 
 
 class InstrumentType(StrEnum):
@@ -47,7 +63,14 @@ class Resolution(StrEnum):
 def _is_rate_limit_error(response: httpx.Response) -> bool:
     """Close retryable GET responses containing rate limit errors."""
 
-    if response.request.method != "GET" or response.status_code == 200:
+    if response.request.method != "GET":
+        return False
+
+    if response.status_code == 429:
+        response.close()
+        return True
+
+    if response.status_code != 403:
         return False
 
     response.read()
@@ -57,10 +80,7 @@ def _is_rate_limit_error(response: httpx.Response) -> bool:
     except ValueError:
         return False
 
-    if isinstance(data, dict) and data.get("errorCode") in (
-        "error.public-api.exceeded-api-key-allowance",
-        "error.public-api.exceeded-account-allowance",
-    ):
+    if isinstance(data, dict) and data.get("errorCode") in _RATE_LIMIT_ERROR_CODES:
         response.close()
         return True
     return False
@@ -69,14 +89,26 @@ def _is_rate_limit_error(response: httpx.Response) -> bool:
 class _IGHttpClient(httpx.Client):
     """Retry GET requests on rate limit errors with incremental backoff."""
 
-    @retry(
-        retry=retry_if_result(_is_rate_limit_error),
-        wait=wait_incrementing(start=3, increment=3),
-        before_sleep=before_sleep_log(logger, logging.WARNING),
-    )
-    def send(self, request: httpx.Request, **kwargs: any) -> httpx.Response:
+    def send(self, request: httpx.Request, **kwargs: Any) -> httpx.Response:
         """Send a request and retry after backoff if rate limit error response."""
-        return super().send(request, **kwargs)
+        retrying = Retrying(
+            retry=retry_if_result(_is_rate_limit_error),
+            wait=wait_random_exponential(min=1, max=MAX_RETRY_DELAY_SECONDS),
+            stop=stop_after_attempt(MAX_RETRY_ATTEMPTS),
+            before_sleep=before_sleep_log(logger, logging.WARNING),
+            sleep=time.sleep,
+        )
+        try:
+            return retrying(super().send, request, **kwargs)
+        except RetryError as error:
+            response = error.last_attempt.result()
+            try:
+                response.raise_for_status()
+            except httpx.HTTPStatusError as last_error:
+                raise ApiRateLimitError(
+                    f"IG API rate limit persisted after {MAX_RETRY_ATTEMPTS} attempts."
+                ) from last_error
+            raise
 
 
 class _IGBaseClient:
@@ -153,6 +185,9 @@ class IGRestClient(_IGBaseClient):
         """Creates an authenticated http client."""
         if not self._client_token or not self._security_token:
             self._authenticate()
+
+        if not self._client_token or not self._security_token:
+            raise ValueError("Authentication tokens are missing")
 
         return _IGHttpClient(
             base_url=self._config.base_url,
