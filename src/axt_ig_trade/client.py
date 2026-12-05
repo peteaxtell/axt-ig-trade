@@ -425,13 +425,13 @@ class IGStreamingClient(_IGBaseClient):
             self._connect()
 
         fields = fields or [
-            "BID",
-            "OFFER",
+            "BIDPRICE1",
+            "ASKPRICE1",
             "HIGH",
             "LOW",
-            "CHANGE",
-            "CHANGE_PCT",
-            "UPDATE_TIME",
+            "NET_CHG",
+            "NET_CHG_",
+            "TIMESTAMP",
         ]
 
         retries = 0

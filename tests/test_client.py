@@ -1,5 +1,6 @@
 import csv
 from datetime import UTC, datetime
+from unittest.mock import Mock
 
 import httpx
 import pytest
@@ -8,6 +9,7 @@ from pydantic import SecretStr
 from axt_ig_trade import ApiRateLimitError
 from axt_ig_trade.client import (
     IGRestClient,
+    IGStreamingClient,
     InstrumentType,
     Resolution,
     _IGHttpClient,
@@ -24,6 +26,32 @@ def create_rest_client() -> IGRestClient:
     client._client_token = SecretStr("client-token")
     client._security_token = SecretStr("security-token")
     return client
+
+
+def test_streaming_subscribe_uses_ig_price_default_fields(monkeypatch) -> None:
+    client = IGStreamingClient(
+        api_key=SecretStr("api-key"),
+        username="test-user",
+        password=SecretStr("test-password"),
+        account_id="account-id",
+    )
+    client._client = Mock()
+    client._client.getStatus.return_value = "CONNECTED:WS-STREAMING"
+    subscription = Mock()
+    subscription_factory = Mock(return_value=subscription)
+    monkeypatch.setattr("axt_ig_trade.client.Subscription", subscription_factory)
+
+    client.subscribe(["CS.D.GBPUSD.TODAY.IP"], Mock())
+
+    assert subscription_factory.call_args.kwargs["fields"] == [
+        "BIDPRICE1",
+        "ASKPRICE1",
+        "HIGH",
+        "LOW",
+        "NET_CHG",
+        "NET_CHG_",
+        "TIMESTAMP",
+    ]
 
 
 def test_auth_payload_and_headers() -> None:
@@ -74,7 +102,9 @@ def test_format_datetime_and_subtract_days() -> None:
         (403, {"errorCode": "error.public-api.exceeded-account-allowance"}, True),
         (
             403,
-            {"errorCode": "error.public-api.exceeded-account-historical-data-allowance"},
+            {
+                "errorCode": "error.public-api.exceeded-account-historical-data-allowance"
+            },
             True,
         ),
         (403, {"errorCode": "error.public-api.some-other-error"}, False),
@@ -115,7 +145,9 @@ def test_is_rate_limit_error_ignores_post_and_success() -> None:
         (403, {"errorCode": "error.public-api.exceeded-account-allowance"}),
         (
             403,
-            {"errorCode": "error.public-api.exceeded-account-historical-data-allowance"},
+            {
+                "errorCode": "error.public-api.exceeded-account-historical-data-allowance"
+            },
         ),
     ],
 )
