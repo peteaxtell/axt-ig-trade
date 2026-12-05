@@ -2,6 +2,29 @@
 
 <!-- version list -->
 
+## v1.2.4 (2026-12-05)
+
+### Bug Fixes
+
+- Use valid default fields for price subscription
+  ([`014bc5e`](https://github.com/peteaxtell/axt-ig-trade/commit/014bc5ed5fd141ecfb019e2f0a9c968dd6001f8e))
+
+### Chores
+
+- Enable ruff formatting on save and pre-commit
+  ([`ca52bd4`](https://github.com/peteaxtell/axt-ig-trade/commit/ca52bd4d95385f441d1c308e88efa734795fb820))
+
+### Continuous Integration
+
+- Run ty and pytest before commit and during build
+  ([`9f17ec1`](https://github.com/peteaxtell/axt-ig-trade/commit/9f17ec15fee6996e1ec123db4f8942c129feb2fc))
+
+### Refactoring
+
+- Add custom exceptions and clean up retries
+  ([`868c448`](https://github.com/peteaxtell/axt-ig-trade/commit/868c448595a660f0a0a11ae78a525e10875fedae))
+
+
 ## v1.2.3 (2026-11-27)
 
 ### Bug Fixes
